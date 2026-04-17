@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout - IronCore Fitness</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <style>
+    .checkout-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      margin-top: 18px;
+    }
+
+    @media (max-width: 900px) {
+      .checkout-container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .order-summary {
+      background: #f8f9fa;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 22px;
+      height: fit-content;
+      position: sticky;
+      top: 18px;
+    }
+
+    .order-summary h3 {
+      margin-top: 0;
+      margin-bottom: 18px;
+      color: #111827;
+    }
+
+    .summary-item {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e5e7eb;
+      color: #4b5563;
+      gap: 14px;
+    }
+
+    .summary-item span:last-child {
+      text-align: right;
+      word-break: break-word;
+    }
+
+    .summary-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+      margin-bottom: 0;
+    }
+
+    .summary-item.total {
+      font-size: 18px;
+      font-weight: 700;
+      color: #111827;
+      border-top: 2px solid #e5e7eb;
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+
+    .payment-form-section {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 22px;
+    }
+
+    .payment-form-section h3 {
+      margin-top: 0;
+      margin-bottom: 16px;
+      color: #111827;
+    }
+
+    #card-element {
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 18px;
+      background: #fff;
+      min-height: 44px;
+    }
+
+    .payment-button {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .payment-button:hover {
+      opacity: 0.92;
+    }
+
+    .payment-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .stripe-test-cards {
+      margin-top: 16px;
+      padding: 14px;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #92400e;
+    }
+
+    .stripe-test-cards strong {
+      display: block;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="top-nav">
+      <a href="./my-payments.html">← Back</a>
+      <strong>Secure Payment Checkout</strong>
+    </div>
+
+    <div id="status-box" class="status"></div>
+
+    <div class="checkout-container">
+      <section class="order-summary">
+        <h3>Order Summary</h3>
+        <div class="summary-item">
+          <span>Class:</span>
+          <span id="class-title">-</span>
+        </div>
+        <div class="summary-item">
+          <span>Date:</span>
+          <span id="class-date">-</span>
+        </div>
+        <div class="summary-item">
+          <span>Location:</span>
+          <span id="class-location">-</span>
+        </div>
+        <div class="summary-item">
+          <span>Unit Price:</span>
+          <span id="unit-price">RM 0.00</span>
+        </div>
+        <div class="summary-item total">
+          <span>Total Amount:</span>
+          <span id="total-amount">RM 0.00</span>
+        </div>
+      </section>
+
+      <section class="payment-form-section">
+        <h3>Payment Information</h3>
+
+        <form id="payment-form">
+          <label style="display: block; margin-bottom: 8px; font-weight: 600; color: #374151;">Card Details</label>
+          <div id="card-element"></div>
+
+          <button id="payment-submit" class="payment-button" type="submit" disabled>
+            Pay <span id="pay-amount">RM 0.00</span>
+          </button>
+        </form>
+
+        <div class="stripe-test-cards">
+          <strong>Test Mode (No Real Charges)</strong>
+          Success: 4242 4242 4242 4242<br>
+          Decline: 4000 0000 0000 0002<br>
+          Expiry: Any future date • CVC: Any 3 digits
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://js.stripe.com/v3/"></script>
+  <script src="../config.js"></script>
+  <script src="../utils.js"></script>
+  <script>
+    const MEMBER_TOKEN_KEY = 'GYM_MEMBER_TOKEN';
+
+    let stripe = null;
+    let elements = null;
+    let cardElement = null;
+
+    const checkoutState = {
+      bookingId: 0,
+      amountCents: 0,
+      cardComplete: false,
+      processing: false,
+    };
+
+    function ensureMemberToken() {
+      const token = getToken(MEMBER_TOKEN_KEY);
+      if (!token) {
+        window.location.href = './login.html';
+        throw new Error('Please login first');
+      }
+      return token;
+    }
+
+    function formatDateTime(dateStr) {
+      if (!dateStr) return '-';
+      const date = new Date(dateStr);
+      return date.toLocaleString('en-MY', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+
+    function isStripePublishableKeyConfigured(key) {
+      return Boolean(
+        key
+        && /^pk_(test|live)_/.test(key)
+        && key !== 'pk_test_51234567890123456789'
+      );
+    }
+
+    function isStripePublishableKeyFormatValid(key) {
+      return Boolean(key && /^pk_(test|live)_/.test(key));
+    }
+
+    function updateSubmitAvailability() {
+      const submitBtn = document.getElementById('payment-submit');
+      const canSubmit = !checkoutState.processing
+        && checkoutState.bookingId > 0
+        && checkoutState.amountCents > 0
+        && checkoutState.cardComplete;
+      submitBtn.disabled = !canSubmit;
+    }
+
+    async function loadBookingDetails() {
+      const bookingId = Number(new URLSearchParams(window.location.search).get('booking_id'));
+      if (!bookingId || bookingId <= 0) {
+        throw new Error('Invalid booking ID in URL');
+      }
+
+      const token = ensureMemberToken();
+      const result = await apiRequest(`/bookings/${bookingId}`, 'GET', null, token);
+      const booking = result.data;
+      const amount = Number(booking.price || 0);
+
+      checkoutState.bookingId = bookingId;
+      checkoutState.amountCents = Math.round(amount * 100);
+
+      document.getElementById('class-title').textContent = booking.class_title || booking.title || 'N/A';
+      document.getElementById('class-date').textContent = formatDateTime(booking.start_time);
+      document.getElementById('class-location').textContent = booking.location || 'N/A';
+      document.getElementById('unit-price').textContent = `RM ${amount.toFixed(2)}`;
+      document.getElementById('total-amount').textContent = `RM ${amount.toFixed(2)}`;
+      document.getElementById('pay-amount').textContent = `RM ${amount.toFixed(2)}`;
+
+      updateSubmitAvailability();
+    }
+
+    function mountStripeElements(publishableKey) {
+      stripe = Stripe(publishableKey);
+      elements = stripe.elements();
+
+      cardElement = elements.create('card', {
+        hidePostalCode: true,
+        style: {
+          base: {
+            color: '#374151',
+            fontFamily: 'Arial, Helvetica, sans-serif',
+            fontSize: '15px',
+            '::placeholder': {
+              color: '#9ca3af',
+            },
+          },
+          invalid: {
+            color: '#b91c1c',
+          },
+        },
+      });
+
+      cardElement.mount('#card-element');
+
+      cardElement.on('change', (event) => {
+        checkoutState.cardComplete = Boolean(event.complete);
+
+        if (event.error) {
+          setStatus('status-box', event.error.message, true);
+        } else {
+          clearStatus('status-box');
+        }
+
+        updateSubmitAvailability();
+      });
+    }
+
+    async function initializeCheckout() {
+      clearStatus('status-box');
+
+      const token = ensureMemberToken();
+      const keyData = await apiRequest('/payments/stripe-key', 'GET', null, token);
+
+      if (!isStripePublishableKeyFormatValid(keyData.publishableKey)) {
+        setStatus('status-box', 'Stripe publishable key is missing or invalid in .env.', true);
+        updateSubmitAvailability();
+        return;
+      }
+
+      mountStripeElements(keyData.publishableKey);
+
+      if (!isStripePublishableKeyConfigured(keyData.publishableKey) || keyData.isConfigured === false) {
+        setStatus('status-box', 'Card fields are enabled, but real payment confirmation may fail until STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY are fully configured.', true);
+      }
+
+      await loadBookingDetails();
+    }
+
+    async function handlePaymentSubmit(event) {
+      event.preventDefault();
+      clearStatus('status-box');
+
+      if (!stripe || !cardElement) {
+        setStatus('status-box', 'Stripe is not initialized. Configure Stripe keys and refresh this page.', true);
+        return;
+      }
+
+      const token = ensureMemberToken();
+      const submitBtn = document.getElementById('payment-submit');
+
+      checkoutState.processing = true;
+      submitBtn.textContent = 'Processing...';
+      updateSubmitAvailability();
+
+      try {
+        const intentData = await apiRequest(
+          '/payments/create-intent',
+          'POST',
+          { booking_id: checkoutState.bookingId },
+          token
+        );
+
+        const result = await stripe.confirmCardPayment(intentData.clientSecret, {
+          payment_method: {
+            card: cardElement,
+            billing_details: {
+              name: 'Member',
+            },
+          },
+        });
+
+        if (result.error) {
+          throw new Error(result.error.message || 'Card payment failed');
+        }
+
+        if (!result.paymentIntent || result.paymentIntent.status !== 'succeeded') {
+          throw new Error('Payment was not completed.');
+        }
+
+        await apiRequest(
+          '/payments/confirm',
+          'POST',
+          {
+            booking_id: checkoutState.bookingId,
+            stripe_transaction_id: result.paymentIntent.id,
+          },
+          token
+        );
+
+        setStatus('status-box', 'Payment successful. Redirecting...');
+        setTimeout(() => {
+          window.location.href = './my-payments.html';
+        }, 1400);
+      } catch (error) {
+        setStatus('status-box', error.message || 'Payment failed.', true);
+      } finally {
+        checkoutState.processing = false;
+        submitBtn.textContent = `Pay RM ${(checkoutState.amountCents / 100).toFixed(2)}`;
+        updateSubmitAvailability();
+      }
+    }
+
+    document.getElementById('payment-form').addEventListener('submit', handlePaymentSubmit);
+
+    window.addEventListener('load', async () => {
+      try {
+        await initializeCheckout();
+      } catch (error) {
+        setStatus('status-box', error.message || 'Failed to initialize checkout.', true);
+      }
+    });
+  </script>
+</body>
+</html>

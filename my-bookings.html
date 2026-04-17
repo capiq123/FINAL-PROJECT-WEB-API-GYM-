@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>My Bookings</title><link rel="stylesheet" href="../styles.css" /></head>
+<body>
+  <main class="container">
+    <div class="top-nav"><a href="./index.html">← Member Menu</a><strong>My Bookings</strong></div>
+    <section class="panel">
+      <h2>My Bookings</h2>
+      <button id="btn-load-bookings" class="secondary" type="button">Load My Bookings</button>
+      <div class="table-wrap" style="margin-top:10px;">
+        <table><thead><tr><th>ID</th><th>Class</th><th>Status</th><th>Booked At</th></tr></thead><tbody id="table-body"></tbody></table>
+      </div>
+      <div id="status-box" class="status"></div>
+    </section>
+  </main>
+  <script src="../config.js"></script><script src="../utils.js"></script><script src="./member-shared.js"></script>
+</body>
+</html>

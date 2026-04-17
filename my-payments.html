@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Payments</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <style>
+    .payment-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 10px;
+    }
+
+    .payment-card-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .payment-card-item {
+      border: 1px solid #d6dee8;
+      border-radius: 10px;
+      background: #edf2f7;
+      padding: 12px;
+      color: #1f2937;
+    }
+
+    .payment-card-item strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .payment-card-item p {
+      margin: 0 0 2px;
+      color: #334155;
+    }
+
+    .payment-card-item button {
+      width: auto;
+      padding: 7px 14px;
+      margin-top: 8px;
+      border-radius: 8px;
+    }
+
+    .checkout-panel {
+      margin-top: 14px;
+    }
+
+    .checkout-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .checkout-form-grid .full {
+      grid-column: 1 / -1;
+    }
+
+    .stripe-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px;
+      min-height: 42px;
+      background: #fff;
+      margin-top: 6px;
+    }
+
+    @media (max-width: 920px) {
+      .payment-layout,
+      .checkout-form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="top-nav"><a href="./index.html">← Member Menu</a><strong>My Payments</strong></div>
+
+    <div id="status-box" class="status"></div>
+
+    <section class="payment-layout">
+      <section class="panel">
+        <h2>Pending Payments</h2>
+        <div id="pending-payments-list" class="payment-card-list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Payment History</h2>
+        <div id="payment-history-list" class="payment-card-list"></div>
+      </section>
+    </section>
+
+    <section class="panel checkout-panel">
+      <h2>Checkout</h2>
+      <p id="checkout-selected-booking" style="margin-top:0; color:#334155;">Select a pending payment to continue.</p>
+
+      <form id="payment-checkout-form">
+        <div class="checkout-form-grid">
+          <label>
+            Payment Method
+            <select id="checkout-payment-method" required>
+              <option value="card">Credit Card</option>
+            </select>
+          </label>
+
+          <label>
+            Billing Name
+            <input id="checkout-billing-name" type="text" placeholder="Cardholder / Account Name" required />
+          </label>
+
+          <label class="full">
+            Card Number
+            <div id="stripe-card-number" class="stripe-box"></div>
+          </label>
+
+          <label>
+            Expiry
+            <div id="stripe-card-expiry" class="stripe-box"></div>
+          </label>
+
+          <label>
+            CVV
+            <div id="stripe-card-cvc" class="stripe-box"></div>
+          </label>
+        </div>
+
+        <div class="actions" style="margin-top: 14px;">
+          <button id="btn-confirm-payment" type="submit" disabled>Confirm Payment</button>
+          <button id="btn-cancel-payment" class="secondary" type="button" disabled>Cancel</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="https://js.stripe.com/v3/"></script>
+  <script src="../config.js"></script>
+  <script src="../utils.js"></script>
+  <script src="./member-shared.js"></script>
+</body>
+</html>
